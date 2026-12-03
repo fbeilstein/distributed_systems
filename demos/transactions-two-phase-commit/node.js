@@ -38,6 +38,11 @@ class BaseParticipantState extends State {
 class Ready extends BaseParticipantState {
     getUI() { return ['ready', '#b2dfdb']; }
     canTransition() { return ['PVotedCommit', 'PVotedAbort']; }
+    onEnter() {
+        this.machine.pendingTx = null;
+        this.machine.pendingData = null;
+        this.machine.peerStates = {};
+    }
     onPREPARE(m) {
         this.machine.pendingTx = m.payload.txId;
         this.machine.pendingData = m.payload.data;
@@ -59,13 +64,11 @@ class PVotedCommit extends BaseParticipantState {
         if (m.payload.txId !== this.machine.pendingTx) return;
         this.machine.data = this.machine.pendingData;
         this.machine.history.push(`TX${m.payload.txId}:commit`);
-        this.machine.pendingTx = null;
         this.transition('Ready');
     }
     onABORT(m) {
         if (m.payload.txId !== this.machine.pendingTx) return;
         this.machine.history.push(`TX${m.payload.txId}:abort`);
-        this.machine.pendingTx = null;
         this.transition('Ready');
     }
     onTimeout() { this.transition('PFallback'); }
@@ -78,8 +81,8 @@ class PVotedAbort extends BaseParticipantState {
         this.machine.history.push(`TX${this.machine.pendingTx}:abort`);
         this.setTimeout(10, 'cleanup', 'c');
     }
-    cleanup() { this.machine.pendingTx = null; this.transition('Ready'); }
-    onABORT(m) { this.machine.pendingTx = null; this.transition('Ready'); }
+    cleanup() { this.transition('Ready'); }
+    onABORT(m) { this.transition('Ready'); }
 }
 
 class PFallback extends BaseParticipantState {
@@ -95,12 +98,10 @@ class PFallback extends BaseParticipantState {
     onSTATE_COMMIT(m) {
         this.machine.data = this.machine.pendingData;
         this.machine.history.push(`TX${this.machine.pendingTx}:commit`);
-        this.machine.pendingTx = null;
         this.transition('Ready');
     }
     onSTATE_ABORT(m) {
         this.machine.history.push(`TX${this.machine.pendingTx}:abort`);
-        this.machine.pendingTx = null;
         this.transition('Ready');
     }
     onSTATE_VOTED_COMMIT(m) {
@@ -120,12 +121,10 @@ class PPermanentlyBlocked extends BaseParticipantState {
     onCOMMIT(m) {
         this.machine.data = this.machine.pendingData;
         this.machine.history.push(`TX${m.payload.txId}:commit`);
-        this.machine.pendingTx = null;
         this.transition('Ready');
     }
     onABORT(m) {
         this.machine.history.push(`TX${m.payload.txId}:abort`);
-        this.machine.pendingTx = null;
         this.transition('Ready');
     }
 }
